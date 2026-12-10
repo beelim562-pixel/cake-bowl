@@ -125,13 +125,13 @@
   <script src="vendor/matter.min.js"></script>
   <script>
     const ITEMS = {
-      flour: { w: 78, h: 40, nw: 256, nh: 133, src: "img/flour.png", name: "Flour" },
-      egg: { w: 42, h: 54, nw: 200, nh: 256, src: "img/egg.png", name: "Egg" },
-      butter: { w: 70, h: 42, nw: 256, nh: 155, src: "img/butter.png", name: "Butter" },
-      sugar: { w: 72, h: 38, nw: 256, nh: 135, src: "img/sugar.png", name: "Sugar" },
-      milk: { w: 32, h: 74, nw: 111, nh: 256, src: "img/milk.png", name: "Milk" },
-      cocoa: { w: 74, h: 42, nw: 256, nh: 143, src: "img/cocoa.png", name: "Cocoa" },
-      strawberry: { w: 46, h: 62, nw: 189, nh: 256, src: "img/strawberry.png", name: "Strawberry" }
+      flour: { src: "img/flour.png", name: "Flour", max: 100 },
+      egg: { src: "img/egg.png", name: "Egg", max: 48 },
+      butter: { src: "img/butter.png", name: "Butter", max: 86 },
+      sugar: { src: "img/sugar.png", name: "Sugar", max: 96 },
+      milk: { src: "img/milk.png", name: "Milk", max: 110 },
+      cocoa: { src: "img/cocoa.png", name: "Cocoa", max: 96 },
+      strawberry: { src: "img/strawberry.png", name: "Strawberry", max: 56 }
     };
 
     const RECIPES = [
@@ -192,29 +192,43 @@
       return b.position.x > bowlX - 150 && b.position.x < bowlX + 150 && b.position.y > 420 && b.position.y < 590;
     }
 
+    function sizeOf(spec) {
+      const img = spec.img;
+      const nw = img.naturalWidth || 256;
+      const nh = img.naturalHeight || 256;
+      const s = spec.max / Math.max(nw, nh);
+      return { w: nw * s, h: nh * s, nw, nh };
+    }
+
     function spawn(id) {
       const spec = ITEMS[id];
       if (!spec) return;
+      const { w, h, nw, nh } = sizeOf(spec);
       const jitter = (Math.random() - 0.5) * 80;
-      const body = Bodies.rectangle(bowlX + jitter, 90, spec.w, spec.h, {
+      const body = Bodies.rectangle(bowlX + jitter, 70, w, h, {
         restitution: 0.12,
         friction: 0.85,
         frictionAir: 0.02,
         density: 0.002,
-        chamfer: { radius: 8 },
         label: id,
         render: {
           fillStyle: "transparent",
           strokeStyle: "transparent",
           sprite: {
             texture: spec.src,
-            xScale: spec.w / spec.nw,
-            yScale: spec.h / spec.nh
+            xScale: w / nw,
+            yScale: h / nh
           }
         }
       });
       Composite.add(world, body);
     }
+
+    Object.keys(ITEMS).forEach((id) => {
+      const img = new Image();
+      img.src = ITEMS[id].src;
+      ITEMS[id].img = img;
+    });
 
     document.querySelectorAll(".item").forEach((btn) => {
       btn.addEventListener("click", () => spawn(btn.dataset.id));
