@@ -38,13 +38,18 @@
       margin: 0 0 8px;
       border: 0;
       border-radius: 14px;
-      padding: 12px 10px;
+      padding: 8px 10px;
       font: inherit;
       font-weight: 700;
-      font-size: 16px;
+      font-size: 15px;
       cursor: pointer;
       color: var(--ink);
+      background: #f4e6d4;
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
+    .item img { height: 40px; width: auto; display: block; }
     .stage {
       position: relative;
       background: #6e4a3a;
@@ -97,13 +102,13 @@
     <aside>
       <h1>Make a Cake</h1>
       <p class="hint">撳餸，跌入碗。可以拖嚟拖去。</p>
-      <button class="item" data-id="flour" style="background:#f3efe6">Flour 麵粉</button>
-      <button class="item" data-id="egg" style="background:#f6d36b">Egg 蛋</button>
-      <button class="item" data-id="butter" style="background:#f0c36a">Butter 牛油</button>
-      <button class="item" data-id="sugar" style="background:#f7d0d8">Sugar 糖</button>
-      <button class="item" data-id="milk" style="background:#d7e8f5">Milk 奶</button>
-      <button class="item" data-id="cocoa" style="background:#8b5a3c;color:#fff">Cocoa 可可</button>
-      <button class="item" data-id="strawberry" style="background:#e35d6a;color:#fff">Strawberry 士多啤梨</button>
+      <button class="item" data-id="flour"><img src="img/flour.png" alt="">Flour 麵粉</button>
+      <button class="item" data-id="egg"><img src="img/egg.png" alt="">Egg 蛋</button>
+      <button class="item" data-id="butter"><img src="img/butter.png" alt="">Butter 牛油</button>
+      <button class="item" data-id="sugar"><img src="img/sugar.png" alt="">Sugar 糖</button>
+      <button class="item" data-id="milk"><img src="img/milk.png" alt="">Milk 奶</button>
+      <button class="item" data-id="cocoa"><img src="img/cocoa.png" alt="">Cocoa 可可</button>
+      <button class="item" data-id="strawberry"><img src="img/strawberry.png" alt="">Strawberry 士多啤梨</button>
       <button class="ghost" id="reset">清空碗</button>
     </aside>
     <div class="stage">
@@ -120,13 +125,13 @@
   <script src="vendor/matter.min.js"></script>
   <script>
     const ITEMS = {
-      flour: { r: 34, color: "#f3efe6", name: "Flour" },
-      egg: { r: 26, color: "#f6d36b", name: "Egg" },
-      butter: { r: 28, color: "#f0c36a", name: "Butter" },
-      sugar: { r: 24, color: "#f7d0d8", name: "Sugar" },
-      milk: { r: 28, color: "#d7e8f5", name: "Milk" },
-      cocoa: { r: 26, color: "#8b5a3c", name: "Cocoa" },
-      strawberry: { r: 26, color: "#e35d6a", name: "Strawberry" }
+      flour: { w: 78, h: 40, nw: 256, nh: 133, src: "img/flour.png", name: "Flour" },
+      egg: { w: 42, h: 54, nw: 200, nh: 256, src: "img/egg.png", name: "Egg" },
+      butter: { w: 70, h: 42, nw: 256, nh: 155, src: "img/butter.png", name: "Butter" },
+      sugar: { w: 72, h: 38, nw: 256, nh: 135, src: "img/sugar.png", name: "Sugar" },
+      milk: { w: 32, h: 74, nw: 111, nh: 256, src: "img/milk.png", name: "Milk" },
+      cocoa: { w: 74, h: 42, nw: 256, nh: 143, src: "img/cocoa.png", name: "Cocoa" },
+      strawberry: { w: 46, h: 62, nw: 189, nh: 256, src: "img/strawberry.png", name: "Strawberry" }
     };
 
     const RECIPES = [
@@ -191,13 +196,22 @@
       const spec = ITEMS[id];
       if (!spec) return;
       const jitter = (Math.random() - 0.5) * 80;
-      const body = Bodies.circle(bowlX + jitter, 90, spec.r, {
+      const body = Bodies.rectangle(bowlX + jitter, 90, spec.w, spec.h, {
         restitution: 0.12,
         friction: 0.85,
         frictionAir: 0.02,
         density: 0.002,
+        chamfer: { radius: 8 },
         label: id,
-        render: { fillStyle: spec.color, strokeStyle: "#2a1c16", lineWidth: 3 }
+        render: {
+          fillStyle: "transparent",
+          strokeStyle: "transparent",
+          sprite: {
+            texture: spec.src,
+            xScale: spec.w / spec.nw,
+            yScale: spec.h / spec.nh
+          }
+        }
       });
       Composite.add(world, body);
     }
@@ -243,18 +257,6 @@
       if (engine.timing.timestamp % 10 < 2) updateCard();
     });
     setInterval(updateCard, 250);
-
-    Events.on(render, "afterRender", () => {
-      const ctx = render.context;
-      ctx.font = "700 13px sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      Composite.allBodies(world).forEach((b) => {
-        if (b.isStatic || !ITEMS[b.label]) return;
-        ctx.fillStyle = b.label === "cocoa" || b.label === "strawberry" ? "#fff" : "#2a1c16";
-        ctx.fillText(ITEMS[b.label].name, b.position.x, b.position.y);
-      });
-    });
 
     updateCard();
   </script>
