@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Make a Cake</title>
+  <style>
+    :root {
+      --bg: #3b2a24;
+      --panel: #f4e6d4;
+      --ink: #2a1c16;
+      --accent: #c45c4a;
+      --ok: #3d7a4a;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: ui-sans-serif, system-ui, "PingFang HK", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--panel);
+      overflow: hidden;
+    }
+    .wrap {
+      display: grid;
+      grid-template-columns: 220px 1fr 240px;
+      height: 100%;
+      gap: 0;
+    }
+    aside, .result {
+      background: #2a1d18;
+      padding: 14px;
+      overflow: auto;
+    }
+    h1 { font-size: 18px; margin: 0 0 6px; }
+    p.hint { margin: 0 0 12px; font-size: 13px; color: #e8d5c4; }
+    .item {
+      width: 100%;
+      margin: 0 0 8px;
+      border: 0;
+      border-radius: 14px;
+      padding: 12px 10px;
+      font: inherit;
+      font-weight: 700;
+      font-size: 16px;
+      cursor: pointer;
+      color: var(--ink);
+    }
+    .stage {
+      position: relative;
+      background: #6e4a3a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    canvas { display: block; max-width: 100%; max-height: 100%; touch-action: none; }
+    .bowl-label {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 13px;
+      opacity: .85;
+      pointer-events: none;
+    }
+    .card {
+      background: var(--panel);
+      color: var(--ink);
+      border-radius: 16px;
+      padding: 14px;
+      min-height: 120px;
+    }
+    .card h2 { margin: 0 0 8px; font-size: 16px; }
+    .card ul { margin: 0; padding-left: 18px; }
+    .card li { margin: 6px 0; font-size: 15px; }
+    .need { color: #8a4b22; }
+    .yes { color: var(--ok); font-weight: 800; }
+    button.ghost {
+      width: 100%;
+      margin-top: 10px;
+      background: transparent;
+      color: var(--panel);
+      border: 1px solid #c9b09c;
+      border-radius: 12px;
+      padding: 10px;
+      font: inherit;
+      cursor: pointer;
+    }
+    @media (max-width: 800px) {
+      .wrap { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; }
+      aside { display: flex; flex-wrap: wrap; gap: 8px; }
+      aside .item { width: auto; flex: 1 1 30%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <aside>
+      <h1>Make a Cake</h1>
+      <p class="hint">撳餸，跌入碗。可以拖嚟拖去。</p>
+      <button class="item" data-id="flour" style="background:#f3efe6">Flour 麵粉</button>
+      <button class="item" data-id="egg" style="background:#f6d36b">Egg 蛋</button>
+      <button class="item" data-id="butter" style="background:#f0c36a">Butter 牛油</button>
+      <button class="item" data-id="sugar" style="background:#f7d0d8">Sugar 糖</button>
+      <button class="item" data-id="milk" style="background:#d7e8f5">Milk 奶</button>
+      <button class="item" data-id="cocoa" style="background:#8b5a3c;color:#fff">Cocoa 可可</button>
+      <button class="item" data-id="strawberry" style="background:#e35d6a;color:#fff">Strawberry 士多啤梨</button>
+      <button class="ghost" id="reset">清空碗</button>
+    </aside>
+    <div class="stage">
+      <canvas id="c"></canvas>
+      <div class="bowl-label">Bowl 碗</div>
+    </div>
+    <div class="result">
+      <div class="card" id="out">
+        <h2>可以整</h2>
+        <p class="need">先放入麵粉、蛋、糖、牛油。</p>
+      </div>
+    </div>
+  </div>
+  <script src="vendor/matter.min.js"></script>
+  <script>
+    const ITEMS = {
+      flour: { r: 34, color: "#f3efe6", name: "Flour" },
+      egg: { r: 26, color: "#f6d36b", name: "Egg" },
+      butter: { r: 28, color: "#f0c36a", name: "Butter" },
+      sugar: { r: 24, color: "#f7d0d8", name: "Sugar" },
+      milk: { r: 28, color: "#d7e8f5", name: "Milk" },
+      cocoa: { r: 26, color: "#8b5a3c", name: "Cocoa" },
+      strawberry: { r: 26, color: "#e35d6a", name: "Strawberry" }
+    };
+
+    const RECIPES = [
+      { id: "choco-berry", name: "Chocolate strawberry cake", need: ["flour", "egg", "sugar", "butter", "cocoa", "strawberry"] },
+      { id: "choco", name: "Chocolate cake", need: ["flour", "egg", "sugar", "butter", "cocoa"] },
+      { id: "berry", name: "Strawberry cake", need: ["flour", "egg", "sugar", "butter", "strawberry"] },
+      { id: "vanilla", name: "Vanilla cake", need: ["flour", "egg", "sugar", "butter"] }
+    ];
+
+    const { Engine, Render, Runner, Bodies, Body, Composite, Mouse, MouseConstraint, Events } = Matter;
+
+    const W = 720, H = 640;
+    const canvas = document.getElementById("c");
+    const engine = Engine.create();
+    engine.gravity.y = 1.05;
+    const world = engine.world;
+
+    const render = Render.create({
+      canvas,
+      engine,
+      options: { width: W, height: H, background: "#7a5342", wireframes: false, pixelRatio: 1 }
+    });
+
+    const wall = (x, y, w, h, extra) =>
+      Bodies.rectangle(x, y, w, h, Object.assign({ isStatic: true, render: { fillStyle: "#4a2f28", strokeStyle: "#2a1c16", lineWidth: 2 } }, extra || {}));
+
+    const bowlX = 360, bowlY = 470;
+    const floor = wall(bowlX, 590, 340, 28);
+    const left = wall(bowlX - 168, 500, 28, 180);
+    const right = wall(bowlX + 168, 500, 28, 180);
+    Body.rotate(left, 0.22);
+    Body.rotate(right, -0.22);
+    const rimL = wall(bowlX - 175, 410, 90, 22);
+    const rimR = wall(bowlX + 175, 410, 90, 22);
+    Body.rotate(rimL, 0.35);
+    Body.rotate(rimR, -0.35);
+    const ground = wall(W / 2, H + 40, W + 200, 80, { render: { fillStyle: "#3b2a24" } });
+    const ceil = wall(W / 2, -40, W + 200, 80);
+    const wallL = wall(-40, H / 2, 80, H + 80);
+    const wallR = wall(W + 40, H / 2, 80, H + 80);
+
+    Composite.add(world, [floor, left, right, rimL, rimR, ground, ceil, wallL, wallR]);
+
+    const mouse = Mouse.create(canvas);
+    mouse.pixelRatio = 1;
+    const mouseConstraint = MouseConstraint.create(engine, {
+      mouse,
+      constraint: { stiffness: 0.2, render: { visible: false } }
+    });
+    Composite.add(world, mouseConstraint);
+    render.mouse = mouse;
+
+    Render.run(render);
+    const runner = Runner.create();
+    Runner.run(runner, engine);
+
+    function inBowl(b) {
+      return b.position.x > bowlX - 150 && b.position.x < bowlX + 150 && b.position.y > 420 && b.position.y < 590;
+    }
+
+    function spawn(id) {
+      const spec = ITEMS[id];
+      if (!spec) return;
+      const jitter = (Math.random() - 0.5) * 80;
+      const body = Bodies.circle(bowlX + jitter, 90, spec.r, {
+        restitution: 0.12,
+        friction: 0.85,
+        frictionAir: 0.02,
+        density: 0.002,
+        label: id,
+        render: { fillStyle: spec.color, strokeStyle: "#2a1c16", lineWidth: 3 }
+      });
+      Composite.add(world, body);
+    }
+
+    document.querySelectorAll(".item").forEach((btn) => {
+      btn.addEventListener("click", () => spawn(btn.dataset.id));
+    });
+
+    document.getElementById("reset").onclick = () => {
+      Composite.allBodies(world).forEach((b) => {
+        if (!b.isStatic) Composite.remove(world, b);
+      });
+      updateCard();
+    };
+
+    function bowlSet() {
+      const set = new Set();
+      Composite.allBodies(world).forEach((b) => {
+        if (!b.isStatic && ITEMS[b.label] && inBowl(b)) set.add(b.label);
+      });
+      return set;
+    }
+
+    function updateCard() {
+      const have = bowlSet();
+      const out = document.getElementById("out");
+      const ready = RECIPES.filter((r) => r.need.every((x) => have.has(x)));
+      if (ready.length) {
+        out.innerHTML = "<h2>可以整</h2><ul>" +
+          ready.map((r) => '<li class="yes">' + r.name + "</li>").join("") +
+          "</ul>";
+        return;
+      }
+      const vanilla = RECIPES.find((r) => r.id === "vanilla");
+      const missing = vanilla.need.filter((x) => !have.has(x)).map((x) => ITEMS[x].name);
+      const haveNames = [...have].map((x) => ITEMS[x].name);
+      out.innerHTML =
+        "<h2>碗入面</h2><p>" + (haveNames.length ? haveNames.join(" · ") : "（空）") + "</p>" +
+        '<p class="need">Vanilla cake 仲欠：' + (missing.join(", ") || "—") + "</p>";
+    }
+
+    Events.on(engine, "afterUpdate", () => {
+      if (engine.timing.timestamp % 10 < 2) updateCard();
+    });
+    setInterval(updateCard, 250);
+
+    Events.on(render, "afterRender", () => {
+      const ctx = render.context;
+      ctx.font = "700 13px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      Composite.allBodies(world).forEach((b) => {
+        if (b.isStatic || !ITEMS[b.label]) return;
+        ctx.fillStyle = b.label === "cocoa" || b.label === "strawberry" ? "#fff" : "#2a1c16";
+        ctx.fillText(ITEMS[b.label].name, b.position.x, b.position.y);
+      });
+    });
+
+    updateCard();
+  </script>
+</body>
+</html>
