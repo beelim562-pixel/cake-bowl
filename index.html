@@ -206,14 +206,14 @@
     function spawnFlour() {
       const shades = ["#f7f3ea", "#efe8dc", "#f4efe6", "#e6dfd2"];
       for (let i = 0; i < 70; i++) {
-        const x = bowlX + (Math.random() - 0.5) * 72;
-        const y = 448 + Math.random() * 36;
+        const x = bowlX + (Math.random() - 0.5) * 56;
+        const y = 48 + Math.random() * 28;
         const r = 1.05 + Math.random() * 0.85;
         const grain = Bodies.circle(x, y, r, {
           restitution: 0.02,
-          friction: 0.5,
-          frictionAir: 0.02,
-          density: 0.0008,
+          friction: 0.45,
+          frictionAir: 0.002,
+          density: 0.0012,
           label: "flour",
           render: {
             fillStyle: shades[i % shades.length],
@@ -222,8 +222,8 @@
           }
         });
         Body.setVelocity(grain, {
-          x: (Math.random() - 0.5) * 1.1,
-          y: (Math.random() - 0.2) * 0.6
+          x: (Math.random() - 0.5) * 0.6,
+          y: 0
         });
         Composite.add(world, grain);
       }
@@ -301,16 +301,17 @@
     }
 
     Events.on(engine, "afterUpdate", () => {
-      const minX = bowlX - 118, maxX = bowlX + 118, minY = 428, maxY = 572;
+      const minX = bowlX - 118, maxX = bowlX + 118, maxY = 572;
       Composite.allBodies(world).forEach((b) => {
         if (b.isStatic || b.label !== "flour") return;
-        let x = b.position.x, y = b.position.y;
-        if (x < minX || x > maxX || y < minY || y > maxY) {
-          Body.setPosition(b, {
-            x: Math.max(minX, Math.min(maxX, x)),
-            y: Math.max(minY, Math.min(maxY, y))
-          });
-          Body.setVelocity(b, { x: b.velocity.x * 0.15, y: Math.min(b.velocity.y, 0.4) });
+        const x = b.position.x, y = b.position.y;
+        if (x < minX || x > maxX) {
+          Body.setPosition(b, { x: Math.max(minX, Math.min(maxX, x)), y: y });
+          Body.setVelocity(b, { x: 0, y: b.velocity.y });
+        }
+        if (y > maxY) {
+          Body.setPosition(b, { x: b.position.x, y: maxY });
+          Body.setVelocity(b, { x: b.velocity.x * 0.3, y: 0 });
         }
       });
       if (engine.timing.timestamp % 10 < 2) updateCard();
